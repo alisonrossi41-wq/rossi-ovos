@@ -67,6 +67,20 @@ header{flex-wrap:wrap}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:4px 0 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:12px;color:var(--mut);text-align:center;padding:2px 0}
+.cd{min-height:86px;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:5px 6px;display:flex;flex-direction:column;gap:1px;font-size:12px;min-width:0;overflow:hidden}
+.cd.off{background:none;border-color:transparent}
+.cd .n{font-size:11px;color:var(--mut)}
+.cd b{font-size:15px;font-weight:600;line-height:1.15}
+.cd.dn{background:rgba(179,65,47,.15);border-color:var(--rd)}
+.cd.up{background:rgba(47,107,79,.11)}
+.cd.td{outline:2px solid var(--ac)}
+.cd .dl{font-size:11px}
+.cd .mt{font-size:11px;color:var(--rd)}
+.cd .mt.hi{font-weight:700;text-decoration:underline}
+.cd .ev{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){.cd{min-height:72px;padding:3px 4px;font-size:10.5px}.cd b{font-size:13px}}
 @media print{
 :root,:root:not([data-theme="zz"]),:root[data-theme="dark"]{--bg:#fff!important;--sf:#fff!important;--ink:#111!important;--mut:#555!important;--ln:#cfd5cc!important;--ac:#e3a008!important;--on:#1d2a23!important;--gr:#2f6b4f!important;--rd:#b3412f!important;color-scheme:light}
 @page{margin:12mm}
@@ -78,7 +92,7 @@ nav,#st,.hb,.mb,#f,.ctl,.lk{display:none!important}
 .tw{overflow:visible}
 table{font-size:11px}
 th,td{padding:5px 5px}
-.blk,.cg>div,.k,.al,tr{break-inside:avoid}
+.blk,.cg>div,.k,.al,tr,.cd{break-inside:avoid}
 h2{margin:18px 0 8px;break-after:avoid}
 }
 </style>
@@ -98,8 +112,8 @@ prod:{t:"Produção",f:[["data","Data","date"],["lote","Lote","lote"],["caixas",
 racao:{t:"Ração",f:[["data","Data","date"],["lote","Lote","lote"],["kg","Ração (kg)","number"]]},
 saude:{t:"Sanidade",f:[["data","Data","date"],["lote","Lote","lote"],["tipo","Tipo","sel:Vacina,Medicação,Vermífugo,Outro"],["descricao","Descrição","text"],["proxima","Próxima dose (opcional)","date"]]}
 };
-const TABS=[["painel","Painel"],["semanal","Semanal"],...Object.keys(SCH).map(k=>[k,SCH[k].t])];
-const blank=()=>({lotes:[],prod:[],racao:[],saude:[]});
+const TABS=[["painel","Painel"],["semanal","Semanal"],["calendario","Calendário"],...Object.keys(SCH).map(k=>[k,SCH[k].t])];
+const blank=()=>({lotes:[],prod:[],racao:[],saude:[],cfg:{}});
 let S=blank(),tab="painel",edit=null,ref=null,timer=null,failed=false,selLote=null;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -192,7 +206,9 @@ function weeksData(f){
     const po=ds.reduce((a,d)=>{const av=aliveF(d,f);return a+(av>0?eg(ps.filter(p=>p.data===d))/av*100:0)},0)/ds.length;
     return {k,fim:addDays(k,6),ds:ds.length,last:ds[ds.length-1],cx,avg:cx/ds.length,po,que:sum(ps,"quebrados"),mort:sum(ps,"mort"),full:ds.length>=7}
   });
-  W.forEach((w,i)=>{if(i){const p=W[i-1];w.d=w.avg-p.avg;w.dp=p.avg>0?w.d/p.avg*100:0;w.dpo=w.po-p.po}});
+  const dm={},q=cfg().q;cartDays(f).forEach(x=>dm[x.d]=x.dif);
+  W.forEach((w,i)=>{if(i){const p=W[i-1];w.d=w.avg-p.avg;w.dp=p.avg>0?w.d/p.avg*100:0;w.dpo=w.po-p.po}
+    w.ab=by[w.k].map(x=>x.data).filter((d,j,a)=>a.indexOf(d)===j).filter(d=>dm[d]!=null&&dm[d]<-q-1e-9).length});
   return W;
 }
 
@@ -267,8 +283,8 @@ function semanal(){
    <div class="k"><small>Soma dos aumentos</small><strong class="pos">+${f2(ups)} cx/dia</strong></div>
    <div class="k"><small>Soma das quedas</small><strong class="neg">${f2(downs)} cx/dia</strong><small>${ups+downs<0?"os aumentos não compensam as quedas":ups+downs>0?"os aumentos compensam as quedas":"aumentos e quedas se igualam"} (saldo ${(ups+downs>0?"+":"")+f2(ups+downs)})</small></div>
   </div>`;
-  const rows=W.slice().reverse().map(w=>`<tr><td>${br(w.k).slice(0,5)} a ${br(w.fim).slice(0,5)}${w.ds<7?` <small class="mut">(parcial)</small>`:""}</td><td>${w.ds}</td><td>${f1(w.cx)}</td><td>${f2(w.avg)}</td><td class="${cls(w.dp)}">${w.dp===undefined?"—":ar(w.dp)+" "+sp(w.dp)}</td><td>${f1(w.po)}%</td><td class="${cls(w.dpo)}">${w.dpo===undefined?"—":(w.dpo>0.05?"+":"")+f1(w.dpo)+" p.p."}</td><td>${n0(w.que)}</td><td>${n0(w.mort)}</td></tr>`).join("");
-  const tb=`<h2>Comparativo semana a semana</h2><div class="tw"><table><tr><th>Semana</th><th>Dias</th><th>Caixas</th><th>Média/dia</th><th>Var. %</th><th>Postura</th><th>Var. postura</th><th>Quebrados</th><th>Mortes</th></tr>${rows}</table></div><p class="note">Semanas de segunda a domingo. Semanas com menos de 7 dias são parciais: compare pela média por dia. Caixas já incluem as cartelas (12 cartelas = 1 caixa).</p>`;
+  const rows=W.slice().reverse().map(w=>`<tr><td>${br(w.k).slice(0,5)} a ${br(w.fim).slice(0,5)}${w.ds<7?` <small class="mut">(parcial)</small>`:""}</td><td>${w.ds}</td><td>${f1(w.cx)}</td><td>${f2(w.avg)}</td><td class="${cls(w.dp)}">${w.dp===undefined?"—":ar(w.dp)+" "+sp(w.dp)}</td><td>${f1(w.po)}%</td><td class="${cls(w.dpo)}">${w.dpo===undefined?"—":(w.dpo>0.05?"+":"")+f1(w.dpo)+" p.p."}</td><td>${n0(w.que)}</td><td>${n0(w.mort)}</td><td class="${w.ab?"neg":""}">${w.ab}</td></tr>`).join("");
+  const tb=`<h2>Comparativo semana a semana</h2><div class="tw"><table><tr><th>Semana</th><th>Dias</th><th>Caixas</th><th>Média/dia</th><th>Var. %</th><th>Postura</th><th>Var. postura</th><th>Quebrados</th><th>Mortes</th><th>Quedas &gt; ${cfg().q} cart.</th></tr>${rows}</table></div><p class="note">Semanas de segunda a domingo. Semanas com menos de 7 dias são parciais: compare pela média por dia. Caixas já incluem as cartelas (12 cartelas = 1 caixa). "Quedas" conta os dias em que a produção caiu mais de ${cfg().q} cartelas em relação ao dia anterior (até ${cfg().q} é considerado normal).</p>`;
   let es="";
   if(E){
     const n1=E.nxt[0],t4=E.nxt.reduce((t,x)=>t+x.cx,0);
@@ -283,6 +299,84 @@ function semanal(){
     <p class="note">Como é calculada: ${E.met}. É uma projeção a partir do que já foi lançado; não leva em conta idade do lote, clima, manejo ou sanidade. Quanto mais semanas lançadas, mais confiável.</p>`;
   }
   return ctl+kp+`<div class="cg blk"><div>${chartSem1(W,E)}</div><div>${chartSem2(W)}</div><div>${chartSem3(W)}</div></div>`+tb+es;
+}
+
+function cfg(){const c=S.cfg||{};return {q:c.q!=null?num(c.q):3,md:c.md!=null?num(c.md):0.1,ms:c.ms!=null?num(c.ms):0.5}}
+// produção diária em cartelas (30 ovos) e diferença para o dia anterior registrado
+function cartDays(f){
+  const m={};S.prod.filter(p=>!f||p.lote===f).forEach(p=>{m[p.data]=(m[p.data]||0)+eg([p])/30});
+  const ds=Object.keys(m).sort();
+  return ds.map((d,i)=>({d,c:m[d],prev:i?ds[i-1]:null,dif:i?m[d]-m[ds[i-1]]:null}));
+}
+const cxf=c=>{const t=Math.round(c);return Math.floor(t/12)+"+"+t%12};
+const nr=v=>(Math.round(v*10)/10).toLocaleString("pt-BR");
+function dropAlerts(t){
+  const c=cfg();
+  return cartDays(null).filter(x=>x.d<=t).slice(-7).filter(x=>x.dif!=null&&x.dif<-c.q-1e-9)
+    .map(x=>`Queda de ${nr(-x.dif)} cartelas em ${br(x.d)} (de ${cxf(S_c(x.d,x.prev))} para ${cxf(x.c)}): acima do normal, que é até ${nr(c.q)} cartelas.`);
+}
+function S_c(d,p){const x=cartDays(null).find(y=>y.d===p);return x?x.c:0}
+// mortalidade por lote: dia e semana
+function mortDay(d){
+  const c=cfg();let m=0,flag=false;
+  S.lotes.forEach(l=>{const ps=S.prod.filter(p=>p.lote===l.id);if(l.entrada>d)return;
+    const md=sum(ps.filter(p=>p.data===d),"mort"),v=num(l.qtd)-sum(ps.filter(p=>p.data<d),"mort");
+    m+=md;if(md>0&&v>0&&md/v*100>=c.md-1e-9)flag=true});
+  return {m,flag};
+}
+function mortAlerts(t){
+  const c=cfg(),out=[];
+  S.lotes.forEach(l=>{
+    const ps=S.prod.filter(p=>p.lote===l.id);
+    for(let i=0;i<7;i++){const d=addDays(t,-i);if(l.entrada>d)continue;
+      const m=sum(ps.filter(p=>p.data===d),"mort"),v=num(l.qtd)-sum(ps.filter(p=>p.data<d),"mort");
+      if(m>0&&v>0&&m/v*100>=c.md-1e-9)out.push(`Mortalidade do lote ${esc(l.nome)} em ${br(d)}: ${m} ave${m>1?"s":""} (${pf(m/v*100)}), acima do limite de ${pf(c.md)} ao dia.`)}
+    const m7=sum(ps.filter(p=>p.data>addDays(t,-7)&&p.data<=t),"mort"),v0=num(l.qtd)-sum(ps.filter(p=>p.data<=addDays(t,-7)),"mort");
+    if(m7>0&&v0>0&&m7/v0*100>=c.ms-1e-9)out.push(`Mortalidade do lote ${esc(l.nome)} nos últimos 7 dias: ${m7} aves (${pf(m7/v0*100)}), acima do limite de ${pf(c.ms)} na semana.`)
+  });
+  return out;
+}
+
+function calendario(){
+  const c=cfg(),[Y,M]=mes.split("-").map(Number),nd=new Date(Y,M,0).getDate(),endD=mes+"-"+String(nd).padStart(2,"0"),dias=cartDays(null),by={};
+  dias.forEach(x=>by[x.d]=x);
+  if(!dias.length)return `<p class="em">Lance a produção diária (aba Produção) para ver o calendário.</p>`;
+  const first=dias[0].d,hoje=today(),ev={};
+  S.saude.forEach(s=>{if(s.data)(ev[s.data]=ev[s.data]||[]).push(esc(s.tipo));if(s.proxima)(ev[s.proxima]=ev[s.proxima]||[]).push("Prev.: "+esc(s.tipo))});
+  let cells=["seg","ter","qua","qui","sex","sáb","dom"].map(x=>`<div class="wd">${x}</div>`).join(""),d=mon(mes+"-01"),k=0,ab=[],nor=0,sem=0,mt=0;
+  while(d<=endD||k%7){
+    if(d<mes+"-01"||d>endD){cells+=`<div class="cd off"></div>`}
+    else{
+      const x=by[d],mo=mortDay(d),n=Number(d.slice(8));let cl="cd"+(d===hoje?" td":""),body="",tt=br(d);
+      if(x){
+        let dl="";
+        if(x.dif!=null){
+          const isAb=x.dif<-c.q-1e-9,dn=x.dif<-0.05,up=x.dif>0.05;
+          if(isAb){cl+=" dn";ab.push(x)}else if(up)cl+=" up";else if(dn)nor++;
+          dl=up?`<span class="dl pos">▲ ${nr(x.dif)} cart.</span>`:dn?`<span class="dl ${isAb?"neg":"mut"}">▼ ${nr(-x.dif)} cart.${isAb?" !":""}</span>`:`<span class="dl mut">= igual</span>`;
+          tt+=`: ${cxf(x.c)} (${x.dif>0?"+":""}${nr(x.dif)} cartelas vs ${br(x.prev).slice(0,5)})${isAb?" — queda acima do normal":""}`;
+        }
+        body=`<b>${cxf(x.c)}</b>${dl}`;
+      }else if(d>=first&&d<hoje){body=`<span class="mut">sem registro</span>`;sem++}
+      if(mo.m>0){mt+=mo.m;body+=`<span class="mt${mo.flag?" hi":""}">${mo.m} morta${mo.m>1?"s":""}${mo.flag?" !":""}</span>`;tt+=` · ${mo.m} mortas${mo.flag?" (acima do limite)":""}`}
+      (ev[d]||[]).slice(0,2).forEach(e=>{body+=`<span class="ev">${e}</span>`});
+      cells+=`<div class="${cl}" title="${tt}"><span class="n">${n}</span>${body}</div>`;
+    }
+    d=addDays(d,1);k++;
+  }
+  const dm=dias.filter(x=>x.d.startsWith(mes)),tc=dm.reduce((t,x)=>t+x.c,0);
+  const kp=`<div class="grid blk">
+   <div class="k"><small>Produção no mês</small><strong>${f1(tc/12)} caixas</strong><small>${dm.length} dia${dm.length===1?"":"s"} com registro</small></div>
+   <div class="k"><small>Média por dia</small><strong>${dm.length?f2(tc/12/dm.length):"—"} caixas</strong></div>
+   <div class="k"><small>Quedas acima do normal</small><strong class="${ab.length?"neg":"pos"}">${ab.length}</strong><small>mais de ${nr(c.q)} cartelas num dia</small></div>
+   <div class="k"><small>Quedas normais</small><strong>${nor}</strong><small>até ${nr(c.q)} cartelas</small></div>
+   <div class="k"><small>Aves mortas</small><strong>${n0(mt)}</strong></div>
+   <div class="k"><small>Dias sem registro</small><strong class="${sem?"neg":""}">${sem}</strong></div>
+  </div>`;
+  const lst=ab.length?`<h2>Dias com queda acima do normal</h2><div class="tw"><table><tr><th>Dia</th><th>Dia anterior</th><th>Produção</th><th>Queda</th></tr>${ab.map(x=>`<tr><td>${br(x.d)}</td><td>${br(x.prev).slice(0,5)}: ${cxf(S_c(x.d,x.prev))}</td><td>${cxf(x.c)}</td><td class="neg">▼ ${nr(-x.dif)} cartelas</td></tr>`).join("")}</table></div>`:"";
+  return `<div class="cal blk">${cells}</div>
+  <div class="legend"><span><i style="background:rgba(47,107,79,.5)"></i>Aumento</span><span><i style="background:var(--ln)"></i>Queda normal (até ${nr(c.q)} cartelas)</span><span><i style="background:var(--rd)"></i>Queda acima do normal (!)</span><span>Mortes em vermelho; sublinhado = acima do limite</span></div>
+  <p class="note">Cada dia mostra caixas+cartelas e a diferença para o dia anterior registrado. Os limites podem ser ajustados no Painel.</p>${kp}${lst}`;
 }
 
 function phText(){
@@ -304,7 +398,8 @@ function painel(){
   const av=alive(t),kg7=sum(S.racao.filter(r=>r.data>addDays(t,-7)&&r.data<=t),"kg");
   const W=weeksData(null),wl=W[W.length-1];
   const al=[];
-  if(last&&days.length>3){const prev=days.slice(-8,-1).map(pct),avg=prev.reduce((a,b)=>a+b,0)/prev.length;if(pct(last)<avg-3)al.push(`Postura de ${br(last)} (${pct(last).toFixed(1)}%) está abaixo da média dos dias anteriores (${avg.toFixed(1)}%).`)}
+  mortAlerts(fim).forEach(a=>al.push(a));
+  dropAlerts(fim).forEach(a=>al.push(a));
   S.saude.filter(s=>s.proxima&&s.proxima<=addDays(hoje,7)).sort((a,b)=>a.proxima<b.proxima?-1:1).forEach(s=>al.push(`${s.tipo} do lote ${esc(lname(s.lote))}: ${esc(s.descricao)} — ${s.proxima<hoje?"atrasada desde":"prevista para"} ${br(s.proxima)}.`));
   const ch=`<div class="cg"><div>${chart30()}</div><div>${chartBars()}</div></div>`;
   if(!S.lotes.length)return `<p class="em">Comece cadastrando seu primeiro lote na aba Lotes. Depois lance a produção todo dia e o painel se monta sozinho.</p>`;
@@ -318,7 +413,8 @@ function painel(){
   <div class="k"><small>Ração (g/ave/dia, 7 dias)</small><strong>${av>0&&kg7?(kg7*1000/av/7).toFixed(0):"—"}</strong></div>
   </div>
   ${al.length?`<h2>Alertas</h2>${al.map(a=>`<div class="al">${a}</div>`).join("")}`:""}
-  ${ch}`;
+  ${ch}
+  <h2>Limites de alerta</h2><div class="ctl"><label>Queda normal por dia (cartelas)<input id="cq" type="number" step="any" min="0" value="${cfg().q}"></label><label>Mortalidade diária máxima (%)<input id="cmd" type="number" step="any" min="0" value="${cfg().md}"></label><label>Mortalidade semanal máxima (%)<input id="cms" type="number" step="any" min="0" value="${cfg().ms}"></label></div><p class="note">Queda de até ${cfg().q} cartelas de um dia para o outro é normal; acima disso gera alerta. A mortalidade é calculada por lote, sobre as aves vivas.</p>`;
 }
 
 function cell(f,r){const v=r[f[0]],ty=f[2];if(f[0]==="caixas"&&v==null&&r.ovos!=null)return (r.ovos/360).toLocaleString("pt-BR",{maximumFractionDigits:2});if(ty==="date")return br(v);if(ty==="cx"&&r.cxt)return esc(r.cxt);if(ty==="money")return v===""||v==null?"":brl(v);if(ty==="lote")return esc(lname(v));return esc(v)}
@@ -339,7 +435,7 @@ function view(){
 
 function render(){
   $("#nav").innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${l}</button>`).join("");
-  $("#app").innerHTML=tab==="semanal"?semanal():(tab==="lotes"?"":mbar())+(tab==="painel"?painel():view())+(tab==="lotes"?chartMort():"");
+  $("#app").innerHTML=tab==="semanal"?semanal():tab==="calendario"?mbar()+calendario():(tab==="lotes"?"":mbar())+(tab==="painel"?painel():view())+(tab==="lotes"?chartMort():"");
 }
 function status(t){$("#st").textContent=t}
 function save(){
@@ -372,7 +468,7 @@ function submitF(){
   if(edit){S[tab]=S[tab].map(x=>x.id===edit?{...x,...o}:x);edit=null}else S[tab].push({id:uid(),...o});
   save();render();
 }
-document.addEventListener("change",ev=>{const id=ev.target.id;if(id==="ls"){selLote=ev.target.value||null;render()}else if(id==="wl"){wLote=ev.target.value;render()}else if(id==="wn"){wN=Number(ev.target.value);render()}});
+document.addEventListener("change",ev=>{const id=ev.target.id;if(id==="ls"){selLote=ev.target.value||null;render()}else if(id==="wl"){wLote=ev.target.value;render()}else if(id==="wn"){wN=Number(ev.target.value);render()}else if(id==="cq"||id==="cmd"||id==="cms"){const k=id.slice(1),v=ev.target.value.trim().replace(",",".");S.cfg=S.cfg||{};if(v===""||isNaN(Number(v)))delete S.cfg[k];else S.cfg[k]=Math.max(0,Number(v));save();render()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.closest&&ev.target.closest("#f")&&ev.target.tagName!=="BUTTON")submitF()});
 
 try{const l=JSON.parse(localStorage.getItem("granja:v1")||"null");if(l)S={...blank(),...l}}catch(e){}
