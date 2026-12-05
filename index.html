@@ -140,12 +140,10 @@ h2{margin:18px 0 8px;break-after:avoid}
 <script>
 const SCH={
 lotes:{t:"Lotes",f:[["nome","Nome do lote","text"],["linhagem","Linhagem","text"],["entrada","Data de alojamento","date"],["qtd","Aves alojadas","number"]]},
-prod:{t:"Produção",f:[["data","Data","date"],["lote","Lote","lote"],["caixas","Caixas + cartelas","cx"],["quebrados","Quebrados/descartados","number"],["mort","Aves mortas","number"]]},
-racao:{t:"Ração",f:[["data","Data","date"],["lote","Lote","lote"],["kg","Ração (kg)","number"]]},
-saude:{t:"Sanidade",f:[["data","Data","date"],["lote","Lote","lote"],["tipo","Tipo","sel:Vacina,Medicação,Vermífugo,Outro"],["descricao","Descrição","text"],["proxima","Próxima dose (opcional)","date"]]}
+prod:{t:"Produção",f:[["data","Data","date"],["lote","Lote","lote"],["caixas","Caixas + cartelas","cx"],["quebrados","Quebrados/descartados","number"],["mort","Aves mortas","number"]]}
 };
 const TABS=[["painel","Painel"],["semanal","Semanal"],["calendario","Calendário"],...Object.keys(SCH).map(k=>[k,SCH[k].t])];
-const blank=()=>({lotes:[],prod:[],racao:[],saude:[],cfg:{}});
+const blank=()=>({lotes:[],prod:[],cfg:{}});
 let S=blank(),tab="painel",edit=null,ref=null,timer=null,failed=false,selLote=null;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -215,9 +213,10 @@ function chartMort(){
     <div class="k"><small>Caixas esperadas</small><strong>${f2(h.exp/360)}</strong><small>${cxs(h.exp)}</small></div>
     <div class="k"><small>Produção ${hoje===today()?"de hoje":"de "+br(hoje)}</small><strong>${f2(h.real/360)} caixas</strong><small>${cxs(h.real)} · postura real ${pf(h.pr)}</small></div>
     <div class="k"><small>Diferença para o esperado</small><strong class="${dc<0?"neg":"pos"}">${sg(dc)} cartelas</strong><small>${sg(h.dif)} ovos</small></div></div>`;
-    const ult=dias.slice(-7).reverse().map(calc);
-    esp+=`<div class="tw"><table><tr><th>Data</th><th>Aves vivas</th><th>Esperado (cx)</th><th>Real (cx)</th><th>Diferença (cart.)</th><th>Postura real</th></tr>${ult.map(r=>`<tr><td>${br(r.d)}</td><td>${n0(r.vivas)}</td><td>${f2(r.exp/360)}</td><td>${f2(r.real/360)}</td><td class="${r.dif<0?"neg":"pos"}">${sg(r.dif/30)}</td><td>${pf(r.pr)}</td></tr>`).join("")}</table></div>
-    <p class="note">Esperado = (aves alojadas − mortas até o dia) × postura esperada. 1 caixa = 12 cartelas = 360 ovos.</p>`}
+    const ms={};dias.forEach(d=>{const r=calc(d),ym=d.slice(0,7),m=ms[ym]=ms[ym]||{ym,n:0,vi:0,real:0,exp:0};m.n++;m.vi+=r.vivas;m.real+=r.real;m.exp+=r.exp});
+    const lm=Object.values(ms).sort((a,b)=>a.ym<b.ym?1:-1),nm=ym=>{const[y,mo]=ym.split("-").map(Number),t=new Date(y,mo-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
+    esp+=`<h2>Comparação mês a mês</h2><div class="tw"><table><tr><th>Mês</th><th>Dias</th><th>Aves vivas (média)</th><th>Esperado (cx)</th><th>Real (cx)</th><th>Diferença (cx)</th><th>Real vs esperado</th><th>Postura real</th></tr>${lm.map(m=>{const df=(m.real-m.exp)/360,pv=m.exp>0?(m.real/m.exp-1)*100:0,pr=m.vi>0?m.real/m.vi*100:0;return `<tr><td>${nm(m.ym)}</td><td>${m.n}</td><td>${n0(m.vi/m.n)}</td><td>${f1(m.exp/360)}</td><td>${f1(m.real/360)}</td><td class="${df<0?"neg":"pos"}">${sg(df)}</td><td class="${pv<0?"neg":"pos"}">${sg(pv)}%</td><td>${pf(pr)}</td></tr>`}).join("")}</table></div>
+    <p class="note">Esperado = soma, dia a dia, de (aves alojadas − mortas até o dia) × ${po.toLocaleString("pt-BR")}%. Considera só os dias com produção lançada. 1 caixa = 12 cartelas = 360 ovos.</p>`}
   return sel+mbar()+g+kp+esp;
 }
 function mbar(){const s=mname();return `<div class="mb"><button class="lk" data-m="-1" aria-label="Mês anterior">‹</button><strong>${s.charAt(0).toUpperCase()+s.slice(1)}</strong><button class="lk" data-m="1" aria-label="Próximo mês">›</button></div>`}
@@ -345,7 +344,7 @@ function semanal(){
     <div class="k"><small>Tendência semanal</small><strong class="${cls(E.slope)}">${E.slope>=0?"+":""}${f2(E.slope)} cx/dia por semana</strong></div>
     </div>
     <div class="tw"><table><tr><th>Semana</th><th>Estimativa (tendência)</th><th>Média/dia</th><th>Se mantiver a média recente</th></tr>${E.nxt.map(x=>`<tr><td>${br(x.k).slice(0,5)} a ${br(x.fim).slice(0,5)}</td><td>${f1(x.cx)} caixas</td><td>${f2(x.avg)}</td><td>${f1(x.est)} caixas</td></tr>`).join("")}</table></div>
-    <p class="note">Como é calculada: ${E.met}. É uma projeção a partir do que já foi lançado; não leva em conta idade do lote, clima, manejo ou sanidade. Quanto mais semanas lançadas, mais confiável.</p>`;
+    <p class="note">Como é calculada: ${E.met}. É uma projeção a partir do que já foi lançado; não leva em conta idade do lote, clima ou manejo. Quanto mais semanas lançadas, mais confiável.</p>`;
   }
   return ctl+kp+`<div class="cg blk"><div>${chartSem1(W,E)}</div><div>${chartSem2(W)}</div><div>${chartSem3(W)}</div></div>`+tb+es;
 }
@@ -391,7 +390,6 @@ function calendario(){
   dias.forEach(x=>by[x.d]=x);
   if(!dias.length)return `<p class="em">Lance a produção diária (aba Produção) para ver o calendário.</p>`;
   const first=dias[0].d,hoje=today(),ev={};
-  S.saude.forEach(s=>{if(s.data)(ev[s.data]=ev[s.data]||[]).push(esc(s.tipo));if(s.proxima)(ev[s.proxima]=ev[s.proxima]||[]).push("Prev.: "+esc(s.tipo))});
   let cells=["seg","ter","qua","qui","sex","sáb","dom"].map(x=>`<div class="wd">${x}</div>`).join(""),d=mon(mes+"-01"),k=0,ab=[],nor=0,sem=0,mt=0;
   while(d<=endD||k%7){
     if(d<mes+"-01"||d>endD){cells+=`<div class="cd off"></div>`}
@@ -444,12 +442,11 @@ function painel(){
   const hoje=today(),m=mes,[Y,M]=mes.split("-").map(Number),fim=mes===hoje.slice(0,7)?hoje:mes+"-"+String(new Date(Y,M,0).getDate()).padStart(2,"0"),t=fim;
   const days=[...new Set(S.prod.map(p=>p.data))].filter(d=>d<=fim).sort(),last=days.length&&days[days.length-1].startsWith(m)?days[days.length-1]:undefined;
   const pm=S.prod.filter(p=>p.data.startsWith(m)),dm=new Set(pm.map(p=>p.data)).size,egm=eg(pm),cxm=egm/360,que=sum(pm,"quebrados"),mm=sum(pm,"mort");
-  const av=alive(t),kg7=sum(S.racao.filter(r=>r.data>addDays(t,-7)&&r.data<=t),"kg");
+  const av=alive(t);
   const W=weeksData(null),wl=W[W.length-1];
   const al=[];
   mortAlerts(fim).forEach(a=>al.push(a));
   dropAlerts(fim).forEach(a=>al.push(a));
-  S.saude.filter(s=>s.proxima&&s.proxima<=addDays(hoje,7)).sort((a,b)=>a.proxima<b.proxima?-1:1).forEach(s=>al.push(`${s.tipo} do lote ${esc(lname(s.lote))}: ${esc(s.descricao)} — ${s.proxima<hoje?"atrasada desde":"prevista para"} ${br(s.proxima)}.`));
   const ch=`<div class="cg"><div>${chart30()}</div><div>${chartBars()}</div></div>`;
   if(!S.lotes.length)return `<p class="em">Comece cadastrando seu primeiro lote na aba Lotes. Depois lance a produção todo dia e o painel se monta sozinho.</p>`;
   return `<div class="hero"><b>${last?pct(last).toFixed(1):"—"}%</b><span>postura ${last?"em "+br(last):"(sem produção lançada)"}<br>${n0(av)} aves vivas</span></div>
@@ -459,7 +456,6 @@ function painel(){
   <div class="k"><small>Última semana (média/dia)</small><strong>${wl?f2(wl.avg):"—"}</strong>${wl&&wl.dp!==undefined?`<small class="${cls(wl.dp)}">${ar(wl.dp)} ${sp(wl.dp)} vs semana anterior</small>`:""}</div>
   <div class="k"><small>Quebrados no mês</small><strong>${egm>0?f1(que/egm*100)+"%":"—"}</strong></div>
   <div class="k"><small>Aves mortas no mês</small><strong>${n0(mm)}</strong></div>
-  <div class="k"><small>Ração (g/ave/dia, 7 dias)</small><strong>${av>0&&kg7?(kg7*1000/av/7).toFixed(0):"—"}</strong></div>
   </div>
   ${al.length?`<h2>Alertas</h2>${al.map(a=>`<div class="al">${a}</div>`).join("")}`:""}
   ${ch}
