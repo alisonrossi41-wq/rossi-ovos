@@ -199,24 +199,24 @@ function chartMort(){
     const bars=pts.map(p=>`<rect x="${L+p.i*bw+bw*.15}" y="${y(p.v)}" width="${bw*.7}" height="${Math.max(p.v>0?1:0,T+ih-y(p.v))}" style="fill:var(--rd)"><title>${br(p.d)}: ${p.m} mortas (${pf(p.v)})</title></rect>`).join("");
     const xl=[0,Math.floor((n-1)/2),n-1].map(i=>`<text x="${L+i*bw+bw/2}" y="${H-6}" text-anchor="${i===0?"start":i===n-1?"end":"middle"}" style="fill:var(--mut)" font-size="12">${String(i+1).padStart(2,"0")}/${String(M).padStart(2,"0")}</text>`).join("");
     g=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;display:block" role="img" aria-label="Gráfico da porcentagem de aves mortas por dia">${grid}${bars}${xl}</svg><p class="em" style="padding:6px 0">Porcentagem de mortes por dia, sobre as aves vivas no início de cada dia.</p>`}
-  const po=cfg().po,dias=[...new Set(ps.map(p=>p.data))].filter(d=>d>=l.entrada).sort();
-  let esp=`<h2>Postura esperada</h2><div class="ctl"><label style="max-width:220px">Postura esperada (%)<input id="cpo" type="number" step="any" min="0" max="100" value="${po}"></label></div>`;
+  const C=cfg(),pe=d=>{const m=d.slice(5,7);return m==="05"?C.pm:m==="06"||m==="07"?C.pj:C.po},dias=[...new Set(ps.map(p=>p.data))].filter(d=>d>=l.entrada).sort();
+  let esp=`<h2>Postura esperada</h2><div class="ctl"><label>Maio (%)<input id="cpm" type="number" step="any" min="0" max="100" value="${C.pm}"></label><label>Junho e julho (%)<input id="cpj" type="number" step="any" min="0" max="100" value="${C.pj}"></label><label>Demais meses (%)<input id="cpo" type="number" step="any" min="0" max="100" value="${C.po}"></label></div>`;
   if(!dias.length)esp+=`<p class="em">Sem produção lançada para calcular a postura esperada.</p>`;
   else{
     const cxs=e=>{const t=Math.round(e/30),c=Math.floor(t/CART);return c+" cx + "+(t-c*CART)+" cart."};
     const sg=v=>(v>0?"+":v<0?"−":"")+f1(Math.abs(v)),sg2=v=>(v>0?"+":v<0?"−":"")+f2(Math.abs(v)),
-    calc=d=>{const vivas=q-sum(ps.filter(p=>p.data<=d),"mort"),real=eg(ps.filter(p=>p.data===d)),exp=vivas*po/100;return{d,vivas,real,exp,dif:real-exp,pr:vivas>0?real/vivas*100:0}},
+    calc=d=>{const vivas=q-sum(ps.filter(p=>p.data<=d),"mort"),real=eg(ps.filter(p=>p.data===d)),pc=pe(d),exp=vivas*pc/100;return{d,pc,vivas,real,exp,dif:real-exp,pr:vivas>0?real/vivas*100:0}},
     hoje=dias.includes(today())?today():dias[dias.length-1],h=calc(hoje),dc=h.dif/360;
     esp+=`<div class="grid">
     <div class="k"><small>Aves vivas ${hoje===today()?"hoje":"em "+br(hoje)}</small><strong>${n0(h.vivas)}</strong><small>${n0(q)} alojadas − ${n0(q-h.vivas)} mortas</small></div>
-    <div class="k"><small>Ovos esperados (${pf(po)})</small><strong>${n0(h.exp)}</strong><small>${n0(h.vivas)} aves × ${po.toLocaleString("pt-BR")}%</small></div>
+    <div class="k"><small>Ovos esperados (${pf(h.pc)})</small><strong>${n0(h.exp)}</strong><small>${n0(h.vivas)} aves × ${h.pc.toLocaleString("pt-BR")}%</small></div>
     <div class="k"><small>Caixas esperadas</small><strong>${f2(h.exp/360)}</strong><small>${cxs(h.exp)}</small></div>
     <div class="k"><small>Produção ${hoje===today()?"de hoje":"de "+br(hoje)}</small><strong>${f2(h.real/360)} caixas</strong><small>${cxs(h.real)} · postura real ${pf(h.pr)}</small></div>
     <div class="k"><small>Diferença para o esperado</small><strong class="${dc<0?"neg":"pos"}">${sg2(dc)} caixas</strong><small>${sg(h.dif)} ovos</small></div></div>`;
     const ms={};dias.forEach(d=>{const r=calc(d),ym=d.slice(0,7),m=ms[ym]=ms[ym]||{ym,n:0,vi:0,real:0,exp:0};m.n++;m.vi+=r.vivas;m.real+=r.real;m.exp+=r.exp});
     const lm=Object.values(ms).sort((a,b)=>a.ym<b.ym?1:-1),nm=ym=>{const[y,mo]=ym.split("-").map(Number),t=new Date(y,mo-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
-    esp+=`<h2>Comparação mês a mês (média por dia)</h2><div class="tw"><table><tr><th>Mês</th><th>Dias</th><th>Aves vivas (média)</th><th>Esperado por dia (cx)</th><th>Real por dia (cx)</th><th>Diferença por dia (cx)</th><th>Real vs esperado</th><th>Postura real</th></tr>${lm.map(m=>{const ed=m.exp/m.n/360,rd=m.real/m.n/360,dc=(m.real-m.exp)/m.n/360,pv=m.exp>0?(m.real/m.exp-1)*100:0,pr=m.vi>0?m.real/m.vi*100:0;return `<tr><td>${nm(m.ym)}</td><td>${m.n}</td><td>${n0(m.vi/m.n)}</td><td>${f2(ed)}</td><td>${f2(rd)}</td><td class="${dc<0?"neg":"pos"}">${sg2(dc)}</td><td class="${pv<0?"neg":"pos"}">${sg(pv)}%</td><td>${pf(pr)}</td></tr>`}).join("")}</table></div>
-    <p class="note">Média por dia de produção lançada. Esperado do dia = (aves alojadas − mortas até o dia) × ${po.toLocaleString("pt-BR")}%. 1 caixa = 12 cartelas = 360 ovos.</p>`}
+    esp+=`<h2>Comparação mês a mês (média por dia)</h2><div class="tw"><table><tr><th>Mês</th><th>Dias</th><th>Aves vivas (média)</th><th>Postura esperada</th><th>Esperado por dia (cx)</th><th>Real por dia (cx)</th><th>Diferença por dia (cx)</th><th>Real vs esperado</th><th>Postura real</th></tr>${lm.map(m=>{const ed=m.exp/m.n/360,rd=m.real/m.n/360,dc=(m.real-m.exp)/m.n/360,pv=m.exp>0?(m.real/m.exp-1)*100:0,pr=m.vi>0?m.real/m.vi*100:0;return `<tr><td>${nm(m.ym)}</td><td>${m.n}</td><td>${n0(m.vi/m.n)}</td><td>${pf(pe(m.ym+"-01"))}</td><td>${f2(ed)}</td><td>${f2(rd)}</td><td class="${dc<0?"neg":"pos"}">${sg2(dc)}</td><td class="${pv<0?"neg":"pos"}">${sg(pv)}%</td><td>${pf(pr)}</td></tr>`}).join("")}</table></div>
+    <p class="note">Média por dia de produção lançada. Esperado do dia = (aves alojadas − mortas até o dia) × postura esperada do mês (maio ${C.pm.toLocaleString("pt-BR")}%, junho e julho ${C.pj.toLocaleString("pt-BR")}%, demais ${C.po.toLocaleString("pt-BR")}%). 1 caixa = 12 cartelas = 360 ovos.</p>`}
   return sel+mbar()+g+kp+esp;
 }
 function mbar(){const s=mname();return `<div class="mb"><button class="lk" data-m="-1" aria-label="Mês anterior">‹</button><strong>${s.charAt(0).toUpperCase()+s.slice(1)}</strong><button class="lk" data-m="1" aria-label="Próximo mês">›</button></div>`}
@@ -349,7 +349,7 @@ function semanal(){
   return ctl+kp+`<div class="cg blk"><div>${chartSem1(W,E)}</div><div>${chartSem2(W)}</div><div>${chartSem3(W)}</div></div>`+tb+es;
 }
 
-function cfg(){const c=S.cfg||{};return {q:c.q!=null?num(c.q):3,md:c.md!=null?num(c.md):0.1,ms:c.ms!=null?num(c.ms):0.5,po:c.po!=null?num(c.po):80}}
+function cfg(){const c=S.cfg||{};return {q:c.q!=null?num(c.q):3,md:c.md!=null?num(c.md):0.1,ms:c.ms!=null?num(c.ms):0.5,po:c.po!=null?num(c.po):90,pm:c.pm!=null?num(c.pm):75,pj:c.pj!=null?num(c.pj):95}}
 // produção diária em cartelas (30 ovos) e diferença para o dia anterior registrado
 function cartDays(f){
   const m={};S.prod.filter(p=>!f||p.lote===f).forEach(p=>{m[p.data]=(m[p.data]||0)+eg([p])/30});
@@ -523,7 +523,7 @@ function submitF(){
   if(edit){S[tab]=S[tab].map(x=>x.id===edit?{...x,...o}:x);edit=null}else S[tab].push({id:uid(),...o});
   save();render();
 }
-document.addEventListener("change",ev=>{const id=ev.target.id;if(id==="ls"){selLote=ev.target.value||null;render()}else if(id==="wl"){wLote=ev.target.value;render()}else if(id==="wn"){wN=Number(ev.target.value);render()}else if(id==="cq"||id==="cmd"||id==="cms"||id==="cpo"){const k=id.slice(1),v=ev.target.value.trim().replace(",",".");S.cfg=S.cfg||{};if(v===""||isNaN(Number(v)))delete S.cfg[k];else S.cfg[k]=Math.max(0,Number(v));save();render()}});
+document.addEventListener("change",ev=>{const id=ev.target.id;if(id==="ls"){selLote=ev.target.value||null;render()}else if(id==="wl"){wLote=ev.target.value;render()}else if(id==="wn"){wN=Number(ev.target.value);render()}else if(id==="cq"||id==="cmd"||id==="cms"||id==="cpo"||id==="cpm"||id==="cpj"){const k=id.slice(1),v=ev.target.value.trim().replace(",",".");S.cfg=S.cfg||{};if(v===""||isNaN(Number(v)))delete S.cfg[k];else S.cfg[k]=Math.max(0,Number(v));save();render()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.closest&&ev.target.closest("#f")&&ev.target.tagName!=="BUTTON")submitF()});
 
 try{const l=JSON.parse(localStorage.getItem("granja:v1")||"null");if(l)S={...blank(),...l}}catch(e){}
