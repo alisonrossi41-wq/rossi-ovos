@@ -215,7 +215,7 @@ function comparacao(){
   else{
     const cxs=e=>{const t=Math.round(e/30),c=Math.floor(t/CART);return c+" cx + "+(t-c*CART)+" cart."};
     const sg=v=>(v>0?"+":v<0?"−":"")+f1(Math.abs(v)),sg2=v=>(v>0?"+":v<0?"−":"")+f2(Math.abs(v)),
-    calc=d=>{const vivas=q-sum(ps.filter(p=>p.data<=d),"mort"),real=eg(ps.filter(p=>p.data===d)),pc=pe(d),exp=vivas*pc/100;return{d,pc,vivas,real,exp,falt:vivas-(pc>0?real/(pc/100):0),dif:real-exp,pr:vivas>0?real/vivas*100:0}},
+    calc=d=>{const vivas=q-sum(ps.filter(p=>p.data<=d),"mort"),real=eg(ps.filter(p=>p.data===d)),pc=pe(d),exp=vivas*pc/100;return{d,pc,vivas,real,exp,falt:exp-real,dif:real-exp,pr:vivas>0?real/vivas*100:0}},
     hoje=dias.includes(today())?today():dias[dias.length-1],h=calc(hoje),dc=h.dif/360;
     esp+=`<div class="grid">
     <div class="k"><small>Aves vivas ${hoje===today()?"hoje":"em "+br(hoje)}</small><strong>${n0(h.vivas)}</strong><small>${n0(q)} alojadas − ${n0(q-h.vivas)} mortas</small></div>
@@ -233,8 +233,9 @@ function comparacao(){
     <div class="k"><small>Produção esperada total</small><strong>${f1(te/360)} caixas</strong></div>
     <div class="k"><small>Diferença total</small><strong class="${dt<0?"neg":"pos"}">${sg(dt)} caixas</strong><small>${te>0?sg((tr/te-1)*100)+"% vs esperado":""}</small></div>
     <div class="k"><small>Mortalidade total</small><strong>${n0(tm)} aves</strong><small>${q>0?f2(tm/q*100)+"% das "+n0(q)+" alojadas":""}</small></div>
-    <div class="k"><small>Aves "faltando" botar</small><strong class="${fa<0?"pos":"neg"}">${n0(fa)}</strong><small>média por dia${vm>0?" · "+f1(fa/vm*100)+"% das vivas":""}</small></div></div>
-    <p class="note">Aves faltando = aves vivas menos as aves que seriam necessárias para fazer a produção real na postura esperada do mês, como se parte do lote não estivesse botando.</p>`}
+    <div class="k"><small>Aves vivas</small><strong>${n0(q-tm)}</strong><small>${n0(q)} alojadas − ${n0(tm)} mortas</small></div>
+    <div class="k"><small>Aves "faltando" botar</small><strong class="${fa<0?"pos":"neg"}">${n0(fa)}</strong><small>por dia: ovos esperados − ovos reais${vm>0?" · "+f1(fa/vm*100)+"% das vivas":""}</small></div></div>
+    <p class="note">Aves faltando botar = ovos esperados − ovos reais de cada dia (cada galinha bota 1 ovo por dia), em média por dia. Esperado = aves vivas × postura esperada do mês.</p>`}
   return tl+sel+esp;
 }
 function mbar(){const s=mname();return `<div class="mb"><button class="lk" data-m="-1" aria-label="Mês anterior">‹</button><strong>${s.charAt(0).toUpperCase()+s.slice(1)}</strong><button class="lk" data-m="1" aria-label="Próximo mês">›</button></div>`}
