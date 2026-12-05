@@ -39,6 +39,8 @@ label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px
 input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:9px;width:100%;min-width:0}
 .pri{font:inherit;font-weight:600;background:var(--ac);color:var(--on);border:0;border-radius:8px;padding:11px 14px;cursor:pointer}
 .tw{overflow-x:auto;margin-top:12px}
+.rel th{white-space:normal;vertical-align:bottom;line-height:1.25}
+.rel th,.rel td{padding:8px 6px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--ln);white-space:nowrap}
 th{color:var(--mut);font-weight:400}
@@ -125,6 +127,10 @@ table{font-size:11px}
 th,td{padding:5px 5px}
 .blk,.cg>div,.k,.al,tr,.cd{break-inside:avoid}
 h2{margin:18px 0 8px;break-after:avoid}
+.rel table{font-size:10px}
+.rel th,.rel td{padding:4px 4px;white-space:normal}
+.rel svg{min-width:0!important;max-width:100%!important;width:100%!important}
+.rel .tw,.rel .grid{break-inside:avoid}
 }
 </style>
 </head>
@@ -445,7 +451,7 @@ function phText(){
   else if(tab!=="lotes"&&tab!=="painel"&&tab!=="relatorio")s+=" · "+mname();
   return s;
 }
-function prePrint(){$("#ph").textContent=phText();document.title="Ovos Rossi - "+((TABS.find(t=>t[0]===tab)||[])[1]||"")+" - "+today()}
+function prePrint(){let pg=document.getElementById("pgs");if(!pg){pg=document.createElement("style");pg.id="pgs";document.head.appendChild(pg)}pg.textContent=tab==="relatorio"?"@page{size:A4 landscape;margin:10mm}":"";$("#ph").textContent=phText();document.title="Ovos Rossi - "+((TABS.find(t=>t[0]===tab)||[])[1]||"")+" - "+today()}
 function exportPdf(){prePrint();window.print()}
 addEventListener("beforeprint",prePrint);
 addEventListener("afterprint",()=>{document.title="Ovos Rossi"});
@@ -492,7 +498,7 @@ function view(){
 
 function render(){
   $("#nav").innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${l}</button>`).join("");
-  $("#app").innerHTML=tab==="semanal"?semanal():tab==="calendario"?mbar()+calendario():tab==="relatorio"?relatorio():(tab==="lotes"?"":mbar())+(tab==="painel"?painel():view())+(tab==="lotes"?chartMort():"");
+  $("#app").innerHTML=tab==="semanal"?semanal():tab==="calendario"?mbar()+calendario():tab==="relatorio"?`<div class="rel">${relatorio()}</div>`:(tab==="lotes"?"":mbar())+(tab==="painel"?painel():view())+(tab==="lotes"?chartMort():"");
   animCharts();
 }
 function animCharts(){
