@@ -204,18 +204,18 @@ function chartMort(){
   if(!dias.length)esp+=`<p class="em">Sem produção lançada para calcular a postura esperada.</p>`;
   else{
     const cxs=e=>{const t=Math.round(e/30),c=Math.floor(t/CART);return c+" cx + "+(t-c*CART)+" cart."};
-    const sg=v=>(v>0?"+":v<0?"−":"")+f1(Math.abs(v)),
+    const sg=v=>(v>0?"+":v<0?"−":"")+f1(Math.abs(v)),sg2=v=>(v>0?"+":v<0?"−":"")+f2(Math.abs(v)),
     calc=d=>{const vivas=q-sum(ps.filter(p=>p.data<=d),"mort"),real=eg(ps.filter(p=>p.data===d)),exp=vivas*po/100;return{d,vivas,real,exp,dif:real-exp,pr:vivas>0?real/vivas*100:0}},
-    hoje=dias.includes(today())?today():dias[dias.length-1],h=calc(hoje),dc=h.dif/30;
+    hoje=dias.includes(today())?today():dias[dias.length-1],h=calc(hoje),dc=h.dif/360;
     esp+=`<div class="grid">
     <div class="k"><small>Aves vivas ${hoje===today()?"hoje":"em "+br(hoje)}</small><strong>${n0(h.vivas)}</strong><small>${n0(q)} alojadas − ${n0(q-h.vivas)} mortas</small></div>
     <div class="k"><small>Ovos esperados (${pf(po)})</small><strong>${n0(h.exp)}</strong><small>${n0(h.vivas)} aves × ${po.toLocaleString("pt-BR")}%</small></div>
     <div class="k"><small>Caixas esperadas</small><strong>${f2(h.exp/360)}</strong><small>${cxs(h.exp)}</small></div>
     <div class="k"><small>Produção ${hoje===today()?"de hoje":"de "+br(hoje)}</small><strong>${f2(h.real/360)} caixas</strong><small>${cxs(h.real)} · postura real ${pf(h.pr)}</small></div>
-    <div class="k"><small>Diferença para o esperado</small><strong class="${dc<0?"neg":"pos"}">${sg(dc)} cartelas</strong><small>${sg(h.dif)} ovos</small></div></div>`;
+    <div class="k"><small>Diferença para o esperado</small><strong class="${dc<0?"neg":"pos"}">${sg2(dc)} caixas</strong><small>${sg(h.dif)} ovos</small></div></div>`;
     const ms={};dias.forEach(d=>{const r=calc(d),ym=d.slice(0,7),m=ms[ym]=ms[ym]||{ym,n:0,vi:0,real:0,exp:0};m.n++;m.vi+=r.vivas;m.real+=r.real;m.exp+=r.exp});
     const lm=Object.values(ms).sort((a,b)=>a.ym<b.ym?1:-1),nm=ym=>{const[y,mo]=ym.split("-").map(Number),t=new Date(y,mo-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
-    esp+=`<h2>Comparação mês a mês (média por dia)</h2><div class="tw"><table><tr><th>Mês</th><th>Dias</th><th>Aves vivas (média)</th><th>Esperado por dia (cx)</th><th>Real por dia (cx)</th><th>Diferença por dia (cart.)</th><th>Real vs esperado</th><th>Postura real</th></tr>${lm.map(m=>{const ed=m.exp/m.n/360,rd=m.real/m.n/360,dc=(m.real-m.exp)/m.n/30,pv=m.exp>0?(m.real/m.exp-1)*100:0,pr=m.vi>0?m.real/m.vi*100:0;return `<tr><td>${nm(m.ym)}</td><td>${m.n}</td><td>${n0(m.vi/m.n)}</td><td>${f2(ed)}</td><td>${f2(rd)}</td><td class="${dc<0?"neg":"pos"}">${sg(dc)}</td><td class="${pv<0?"neg":"pos"}">${sg(pv)}%</td><td>${pf(pr)}</td></tr>`}).join("")}</table></div>
+    esp+=`<h2>Comparação mês a mês (média por dia)</h2><div class="tw"><table><tr><th>Mês</th><th>Dias</th><th>Aves vivas (média)</th><th>Esperado por dia (cx)</th><th>Real por dia (cx)</th><th>Diferença por dia (cx)</th><th>Real vs esperado</th><th>Postura real</th></tr>${lm.map(m=>{const ed=m.exp/m.n/360,rd=m.real/m.n/360,dc=(m.real-m.exp)/m.n/360,pv=m.exp>0?(m.real/m.exp-1)*100:0,pr=m.vi>0?m.real/m.vi*100:0;return `<tr><td>${nm(m.ym)}</td><td>${m.n}</td><td>${n0(m.vi/m.n)}</td><td>${f2(ed)}</td><td>${f2(rd)}</td><td class="${dc<0?"neg":"pos"}">${sg2(dc)}</td><td class="${pv<0?"neg":"pos"}">${sg(pv)}%</td><td>${pf(pr)}</td></tr>`}).join("")}</table></div>
     <p class="note">Média por dia de produção lançada. Esperado do dia = (aves alojadas − mortas até o dia) × ${po.toLocaleString("pt-BR")}%. 1 caixa = 12 cartelas = 360 ovos.</p>`}
   return sel+mbar()+g+kp+esp;
 }
