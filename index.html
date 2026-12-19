@@ -81,6 +81,10 @@ header{flex-wrap:wrap}
 .cd .dl{font-size:11px}
 .cd .mt{font-size:11px;color:var(--rd)}
 .cd .mt.hi{font-weight:700;text-decoration:underline}
+.meta{background:var(--ac);color:var(--on);padding:12px 16px;border-radius:14px;margin:12px 0;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.meta small{flex:1 0 100%;font-size:13px}.meta strong{font-size:24px;font-weight:700}.meta span{font-size:13.5px}
+.meta.ok{background:var(--sf);color:var(--ink);border:1px solid var(--gr)}
+.cd .mp{font-size:10.5px;font-weight:700;background:var(--ac);color:var(--on);border-radius:5px;padding:0 4px;margin-top:2px;align-self:flex-start}
 .cd .ev{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:520px){.cd{min-height:72px;padding:3px 4px;font-size:10.5px}.cd b{font-size:13px}}
 #splash{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:spOut .5s ease 3.5s forwards;cursor:pointer}
@@ -246,6 +250,7 @@ function relatorio(){
   gr=`<div class="tw"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${n>6?Math.round(W):0}px;max-width:${Math.max(Math.round(W),560)}px;display:block" role="img" aria-label="Gráfico de barras: caixas por dia esperadas em verde e reais em vermelho, mês a mês">${grid}${bars}</svg></div><p class="em" style="padding:6px 0"><span style="color:var(--gr)">■</span> Esperado por dia (caixas) &nbsp; <span style="color:var(--rd)">■</span> Real por dia (caixas)</p>`;
   const u=dias.slice(-7).map(calc),nu=u.length,es=u.reduce((a,r)=>a+r.es,0)/nu,tl=S.lotes.reduce((a,l)=>a+num(l.qtd),0),tm=sum(PR,"mort"),rg=tl-tm,dg=es-rg,
   cards=`<div class="grid">
+  ${metaKpi()}
   <div class="k"><small>Aves de verdade (estimado pela produção)</small><strong>${n0(es)}</strong><small>ovos reais ÷ postura esperada · média dos últimos ${nu} dias lançados</small></div>
   <div class="k"><small>Aves vivas pelo registro</small><strong>${n0(rg)}</strong><small>${n0(tl)} alojadas − ${n0(tm)} mortas</small></div>
   <div class="k"><small>Diferença</small><strong class="${dg<0?"neg":"pos"}">${dg>0?"+":dg<0?"−":""}${n0(Math.abs(dg))} aves</strong><small>${rg>0?(dg>0?"+":dg<0?"−":"")+f1(Math.abs(dg)/rg*100)+"% do registrado":""}</small></div></div>`;
@@ -357,6 +362,7 @@ function semanal(){
   const ups=W.filter(w=>w.d>0.0005).reduce((t,w)=>t+w.d,0),downs=W.filter(w=>w.d<-0.0005).reduce((t,w)=>t+w.d,0);
   const fc=cmp[0],lc=cmp[cmp.length-1],per=fc!==lc&&fc.avg>0?(lc.avg/fc.avg-1)*100:null;
   const kp=`<div class="grid blk">
+   ${metaKpi()}
    <div class="k"><small>Última semana (${br(l.k).slice(0,5)})</small><strong>${f2(l.avg)} cx/dia</strong>${l.dp!==undefined?`<small class="${cls(l.dp)}">${ar(l.dp)} ${sp(l.dp)} vs semana anterior</small>`:""}${l.ds<7?`<small>parcial: ${l.ds} dia${l.ds>1?"s":""}</small>`:""}</div>
    <div class="k"><small>Variação no período</small><strong class="${cls(per)}">${per==null?"—":ar(per)+" "+sp(per)}</strong>${per==null?"":`<small>${br(fc.k).slice(0,5)} → ${br(lc.k).slice(0,5)} (${f2(fc.avg)} → ${f2(lc.avg)})</small>`}</div>
    <div class="k"><small>Melhor semana</small><strong>${f2(best.avg)} cx/dia</strong><small>semana de ${br(best.k).slice(0,5)}</small></div>
@@ -397,6 +403,35 @@ function dropAlerts(t){
     .map(x=>`Queda de ${nr(-x.dif)} cartelas em ${br(x.d)} (de ${cxf(S_c(x.d,x.prev))} para ${cxf(x.c)}): acima do normal, que é até ${nr(c.q)} cartelas.`);
 }
 function S_c(d,p){const x=cartDays(null).find(y=>y.d===p);return x?x.c:0}
+// Meta de compensação: quanto catar no dia seguinte para repor o que faltou.
+// Ex.: 20 caixas num dia e 17 no outro => faltaram 3; a meta do dia seguinte é 20 + 3 = 23.
+// O "nível normal" (base) é a produção do dia antes da queda. A dívida soma as quedas até ser reposta.
+function metaInfo(){
+  const ds=cartDays(null),r={},e=1e-9;let base=0,D=0;
+  ds.forEach((x,i)=>{
+    const ap=i&&D>e?base+D:null;
+    if(!i)base=x.c;
+    else if(D>e){D+=base-x.c;if(D<=e)D=0}
+    else if(x.c<base-e)D=base-x.c;
+    else base=x.c;
+    r[x.d]={ap,D,base,next:D>e?base+D:null,c:x.c};
+  });
+  const last=ds.length?ds[ds.length-1].d:null;
+  return {by:r,last,L:last?r[last]:null};
+}
+const cxc=c=>{const t=Math.ceil(c-1e-9);return Math.floor(t/12)+"+"+t%12};
+const cxl=c=>{const t=Math.ceil(c-1e-9),a=Math.floor(t/12),b=t%12;return a+" caixa"+(a===1?"":"s")+(b?" e "+b+" cartela"+(b>1?"s":""):"")};
+function metaLab(M){const nx=addDays(M.last,1),h=today();return {nx,t:nx===h?"hoje":nx===addDays(h,1)?"amanhã":"o dia "+br(nx).slice(0,5)}}
+function metaBanner(){
+  const M=metaInfo();if(!M.L)return "";const lb=metaLab(M),L=M.L;
+  if(L.next!=null)return `<div class="meta"><small>Meta para ${lb.t} (${br(lb.nx).slice(0,5)})</small><strong>${cxl(L.next)}</strong><span>Para compensar a queda: o normal é ${cxl(L.base)} e faltam ${cxl(L.D)} a repor.</span></div>`;
+  return `<div class="meta ok"><small>Meta para ${lb.t} (${br(lb.nx).slice(0,5)})</small><strong>${cxl(L.base)}</strong><span>Não há queda para compensar. Mantenha pelo menos o ritmo normal.</span></div>`;
+}
+function metaKpi(){
+  const M=metaInfo();if(!M.L)return "";const lb=metaLab(M),L=M.L;
+  return L.next!=null?`<div class="k"><small>Meta para ${lb.t}</small><strong class="neg">${cxl(L.next)}</strong><small>normal ${cxc(L.base)} + repor ${cxc(L.D)} da queda</small></div>`
+  :`<div class="k"><small>Meta para ${lb.t}</small><strong class="pos">${cxl(L.base)}</strong><small>sem queda a compensar</small></div>`;
+}
 // mortalidade por lote: dia e semana
 function mortDay(d){
   const c=cfg();let m=0,flag=false;
@@ -420,7 +455,7 @@ function mortAlerts(t){
 
 function calendario(){
   const c=cfg(),[Y,M]=mes.split("-").map(Number),nd=new Date(Y,M,0).getDate(),endD=mes+"-"+String(nd).padStart(2,"0"),dias=cartDays(null),by={};
-  dias.forEach(x=>by[x.d]=x);
+  dias.forEach(x=>by[x.d]=x);const MI=metaInfo();
   if(!dias.length)return `<p class="em">Lance a produção diária (aba Produção) para ver o calendário.</p>`;
   const first=dias[0].d,hoje=today(),ev={};
   let cells=["seg","ter","qua","qui","sex","sáb","dom"].map(x=>`<div class="wd">${x}</div>`).join(""),d=mon(mes+"-01"),k=0,ab=[],nor=0,sem=0,mt=0;
@@ -436,8 +471,12 @@ function calendario(){
           dl=up?`<span class="dl pos">▲ ${nr(x.dif)} cart.</span>`:dn?`<span class="dl ${isAb?"neg":"mut"}">▼ ${nr(-x.dif)} cart.${isAb?" !":""}</span>`:`<span class="dl mut">= igual</span>`;
           tt+=`: ${cxf(x.c)} (${x.dif>0?"+":""}${nr(x.dif)} cartelas vs ${br(x.prev).slice(0,5)})${isAb?" — queda acima do normal":""}`;
         }
-        body=`<b>${cxf(x.c)}</b>${dl}`;
+        const mi=MI.by[d];let mg="";
+        if(mi.ap!=null){const ok=x.c>=mi.ap-1e-9;mg=`<span class="dl ${ok?"pos":"neg"}">meta ${cxc(mi.ap)} ${ok?"✓":"✗"}</span>`;tt+=` · meta do dia ${cxc(mi.ap)}: ${ok?"atingida":"não atingida"}`}
+        if(d===MI.last&&mi.next!=null)mg+=`<span class="mp">amanhã ${cxc(mi.next)}</span>`;
+        body=`<b>${cxf(x.c)}</b>${dl}${mg}`;
       }else if(d>=first&&d<hoje){body=`<span class="mut">sem registro</span>`;sem++}
+      if(!x&&MI.L&&MI.L.next!=null&&d===addDays(MI.last,1)){body+=`<span class="mp">meta ${cxc(MI.L.next)}</span>`;tt+=`: meta para compensar ${cxc(MI.L.next)} (caixas+cartelas)`}
       if(mo.m>0){mt+=mo.m;body+=`<span class="mt${mo.flag?" hi":""}">${mo.m} morta${mo.m>1?"s":""}${mo.flag?" !":""}</span>`;tt+=` · ${mo.m} mortas${mo.flag?" (acima do limite)":""}`}
       (ev[d]||[]).slice(0,2).forEach(e=>{body+=`<span class="ev">${e}</span>`});
       cells+=`<div class="${cl}" title="${tt}"><span class="n">${n}</span>${body}</div>`;
@@ -446,6 +485,7 @@ function calendario(){
   }
   const dm=dias.filter(x=>x.d.startsWith(mes)),tc=dm.reduce((t,x)=>t+x.c,0);
   const kp=`<div class="grid blk">
+   ${metaKpi()}
    <div class="k"><small>Produção no mês</small><strong>${f1(tc/12)} caixas</strong><small>${dm.length} dia${dm.length===1?"":"s"} com registro</small></div>
    <div class="k"><small>Média por dia</small><strong>${dm.length?f2(tc/12/dm.length):"—"} caixas</strong></div>
    <div class="k"><small>Quedas acima do normal</small><strong class="${ab.length?"neg":"pos"}">${ab.length}</strong><small>mais de ${nr(c.q)} cartelas num dia</small></div>
@@ -453,10 +493,10 @@ function calendario(){
    <div class="k"><small>Aves mortas</small><strong>${n0(mt)}</strong></div>
    <div class="k"><small>Dias sem registro</small><strong class="${sem?"neg":""}">${sem}</strong></div>
   </div>`;
-  const lst=ab.length?`<h2>Dias com queda acima do normal</h2><div class="tw"><table><tr><th>Dia</th><th>Dia anterior</th><th>Produção</th><th>Queda</th></tr>${ab.map(x=>`<tr><td>${br(x.d)}</td><td>${br(x.prev).slice(0,5)}: ${cxf(S_c(x.d,x.prev))}</td><td>${cxf(x.c)}</td><td class="neg">▼ ${nr(-x.dif)} cartelas</td></tr>`).join("")}</table></div>`:"";
-  return `<div class="cal blk">${cells}</div>
-  <div class="legend"><span><i style="background:rgba(47,107,79,.5)"></i>Aumento</span><span><i style="background:var(--ln)"></i>Queda normal (até ${nr(c.q)} cartelas)</span><span><i style="background:var(--rd)"></i>Queda acima do normal (!)</span><span>Mortes em vermelho; sublinhado = acima do limite</span></div>
-  <p class="note">Cada dia mostra caixas+cartelas e a diferença para o dia anterior registrado. Os limites podem ser ajustados no Painel.</p>${kp}${lst}`;
+  const lst=ab.length?`<h2>Dias com queda acima do normal</h2><div class="tw"><table><tr><th>Dia</th><th>Dia anterior</th><th>Produção</th><th>Queda</th><th>Meta do dia seguinte</th></tr>${ab.map(x=>`<tr><td>${br(x.d)}</td><td>${br(x.prev).slice(0,5)}: ${cxf(S_c(x.d,x.prev))}</td><td>${cxf(x.c)}</td><td class="neg">▼ ${nr(-x.dif)} cartelas</td><td>${MI.by[x.d].next!=null?cxc(MI.by[x.d].next):"—"}</td></tr>`).join("")}</table></div>`:"";
+  return `${metaBanner()}<div class="cal blk">${cells}</div>
+  <div class="legend"><span><i style="background:rgba(47,107,79,.5)"></i>Aumento</span><span><i style="background:var(--ln)"></i>Queda normal (até ${nr(c.q)} cartelas)</span><span><i style="background:var(--rd)"></i>Queda acima do normal (!)</span><span><i style="background:var(--ac)"></i>Meta de caixas para compensar a queda (✓ atingida, ✗ não)</span><span>Mortes em vermelho; sublinhado = acima do limite</span></div>
+  <p class="note">Cada dia mostra caixas+cartelas e a diferença para o dia anterior registrado. A meta é o normal (dia antes da queda) mais o que faltou: 20 caixas e depois 17 pedem 23 caixas no dia seguinte. Os limites podem ser ajustados no Painel.</p>${kp}${lst}`;
 }
 
 function phText(){
@@ -483,7 +523,7 @@ function painel(){
   const ch=`<div class="cg"><div>${chart30()}</div><div>${chartBars()}</div></div>`;
   if(!S.lotes.length)return `<p class="em">Comece cadastrando seu primeiro lote na aba Lotes. Depois lance a produção todo dia e o painel se monta sozinho.</p>`;
   return `<div class="hero"><b>${last?pct(last).toFixed(1):"—"}%</b><span>postura ${last?"em "+br(last):"(sem produção lançada)"}<br>${n0(av)} aves vivas</span></div>
-  <div class="grid">
+  ${metaBanner()}<div class="grid">
   <div class="k"><small>Produção do mês</small><strong>${f1(cxm)} caixas</strong></div>
   <div class="k"><small>Média por dia (mês)</small><strong>${dm?f2(cxm/dm):"—"} caixas</strong></div>
   <div class="k"><small>Última semana (média/dia)</small><strong>${wl?f2(wl.avg):"—"}</strong>${wl&&wl.dp!==undefined?`<small class="${cls(wl.dp)}">${ar(wl.dp)} ${sp(wl.dp)} vs semana anterior</small>`:""}</div>
@@ -506,7 +546,7 @@ function view(){
     return `<label>${l}<input name="${n}" type="${ty==="date"?"date":ty==="text"||ty==="cx"?"text":"number"}" ${ty==="text"||ty==="date"?"":ty==="cx"?`placeholder="ex.: 22+7" autocomplete="off" `:`step="any" min="0" inputmode="decimal"`}value="${esc(v)}"${req}></label>`};
   const rows=S[tab].filter(r=>tab==="lotes"||(r.data||"").startsWith(mes)).sort((a,b)=>((b.data||b.entrada)>(a.data||a.entrada))?1:-1).slice(0,200);
   const extra=tab==="lotes";
-  return `${lotesOk?`<div id="f">${sc.f.map(inp).join("")}<button class="pri" data-save="1">${e?"Salvar alterações":"Adicionar"}</button><span id="er" class="neg"></span></div>`:`<p class="em">Cadastre um lote antes de lançar registros desta aba.</p>`}
+  return `${tab==="prod"?metaBanner():""}${lotesOk?`<div id="f">${sc.f.map(inp).join("")}<button class="pri" data-save="1">${e?"Salvar alterações":"Adicionar"}</button><span id="er" class="neg"></span></div>`:`<p class="em">Cadastre um lote antes de lançar registros desta aba.</p>`}
   <div class="tw">${rows.length?`<table><tr>${sc.f.map(f=>`<th>${f[1]}</th>`).join("")}${extra?"<th>Aves vivas</th><th>Semanas</th>":""}<th></th></tr>
   ${rows.map(r=>`<tr>${sc.f.map(f=>`<td>${cell(f,r)}</td>`).join("")}${extra?`<td>${n0(num(r.qtd)-sum(S.prod.filter(p=>p.lote===r.id),"mort"))}</td><td>${Math.max(0,Math.floor((new Date(today())-new Date(r.entrada))/6048e5))}</td>`:""}<td><button class="lk" data-ed="${r.id}">Editar</button><button class="lk" data-del="${r.id}">Excluir</button></td></tr>`).join("")}</table>`:`<p class="em">${tab==="lotes"?"Nenhum lote ainda.":"Nenhum registro neste mês."}</p>`}</div>`;
 }
