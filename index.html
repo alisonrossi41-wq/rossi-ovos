@@ -25,7 +25,7 @@ nav button[aria-selected="true"]{color:var(--ink);font-weight:600;border-color:v
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gr);outline-offset:2px}
 .hero{background:var(--ac);color:var(--on);padding:20px 18px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;border-radius:18px}
 .hero b{font-size:clamp(52px,16vw,88px);font-weight:800;line-height:1}
-.hero span{font-size:15px}
+.hero span{font-size:15px}.hero .he strong{font-size:26px;font-weight:700}.hero .he em{font-style:normal;font-weight:600;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-top:14px;border-top:1px solid var(--ln)}
 .k{padding:12px 4px;border-bottom:1px solid var(--ln)}
 .k small{display:block;color:var(--mut);font-size:13px}
@@ -196,6 +196,7 @@ function pcx(s){s=String(s).trim().replace(/,/g,".").replace(/\s+/g,"");const m=
 const eg=a=>a.reduce((t,p)=>t+(p.caixas!=null&&p.caixas!==""?num(p.caixas)*360:num(p.ovos)),0);
 function pct(d){const a=alive(d);return a>0?eg(S.prod.filter(p=>p.data===d))/a*100:0}
 
+function pesp(d){const C=cfg(),m=d.slice(5,7);return m==="05"?C.pm:m==="06"||m==="07"?C.pj:C.po}
 function chartBars(){
   const[Y,M]=mes.split("-").map(Number),ms=[];
   for(let k=5;k>=0;k--){const d=new Date(Y,M-1-k,1),ym=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),ds=[...new Set(S.prod.filter(p=>p.data.startsWith(ym)).map(p=>p.data))];
@@ -203,10 +204,11 @@ function chartBars(){
   if(!ms.some(m=>m.v!=null))return "";
   const W=420,H=230,L=38,R=10,T=18,B=26,iw=W-L-R,ih=H-T-B,bw=iw/6,y=v=>T+(1-v/100)*ih;
   const grid=[0,25,50,75,100].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--ln)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" style="fill:var(--mut)" font-size="12">${v}%</text>`).join("");
-  const bars=ms.map((m,i)=>{const cx=L+i*bw+bw/2,lb=`<text x="${cx}" y="${H-6}" text-anchor="middle" style="fill:var(--mut)" font-size="12">${m.lab}</text>`;
+  const bars=ms.map((m,i)=>{const cx=L+i*bw+bw/2,sel=m.ym===mes,lb=`<text x="${cx}" y="${H-6}" text-anchor="middle" style="fill:var(--${sel?"ink":"mut"})" font-size="12"${sel?` font-weight="700"`:""}>${m.lab}</text>`;
     if(m.v==null)return lb;
-    return `<rect x="${cx-bw*.3}" y="${y(m.v)}" width="${bw*.6}" height="${T+ih-y(m.v)}" rx="3" style="fill:var(${m.ym===mes?"--ac":"--gr"})"><title>${m.lab}: ${m.v.toFixed(1)}% (${m.n} dias com registro)</title></rect><text x="${cx}" y="${y(m.v)-5}" text-anchor="middle" style="fill:var(--ink)" font-size="12">${m.v.toFixed(1)}</text>${lb}`}).join("");
-  return `<h2>Postura média por mês</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;display:block" role="img" aria-label="Gráfico de barras com a postura média dos últimos 6 meses">${grid}${bars}</svg><p class="em" style="padding:6px 0">Mês selecionado em destaque. Média dos dias com registro.</p>`;
+    const e=pesp(m.ym+"-01"),w=bw*.34,t=(v,c,xx,lab)=>`<rect x="${xx}" y="${y(v)}" width="${w}" height="${Math.max(1,T+ih-y(v))}" rx="3" style="fill:var(${c})"><title>${m.lab}: ${lab} ${v.toFixed(1)}%${lab==="real"?` (${m.n} dias com registro)`:""}</title></rect><text x="${xx+w/2}" y="${y(v)-4}" text-anchor="middle" style="fill:var(--ink)" font-size="10.5">${v.toFixed(1)}</text>`;
+    return t(m.v,"--gr",cx-w-1,"real")+t(e,"--rd",cx+1,"esperada")+lb}).join("");
+  return `<h2>Postura média por mês</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;display:block" role="img" aria-label="Gráfico de barras com a postura média dos últimos 6 meses">${grid}${bars}</svg><div class="legend"><span><i style="background:var(--gr)"></i>Postura real (média dos dias com registro)</span><span><i style="background:var(--rd)"></i>Postura esperada</span></div>`;
 }
 const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return(f<=1?1:f<=2?2:f<=5?5:10)*e};
 const pf=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:3})+"%";
@@ -264,7 +266,8 @@ function chart30(){
   const pts=ds.map((d,i)=>({d,i,v:pct(d),has:S.prod.some(p=>p.data===d)})).filter(x=>x.has);
   if(!pts.length)return "";
   const vs=pts.map(p=>p.v),W=420,H=230,L=38,R=10,T=12,B=26,iw=W-L-R,ih=H-T-B;
-  let lo=Math.max(0,Math.floor((Math.min(...vs)-5)/10)*10),hi=Math.min(100,Math.ceil((Math.max(...vs)+5)/10)*10);
+  const ex=pesp(mes+"-01");
+  let lo=Math.max(0,Math.floor((Math.min(...vs,ex)-5)/10)*10),hi=Math.min(100,Math.ceil((Math.max(...vs,ex)+5)/10)*10);
   if(hi-lo<20){if(hi>=100)lo=80;else hi=lo+20}
   if((hi-lo)%20){if(hi<100)hi+=10;else lo-=10}
   const x=i=>L+i/Math.max(1,n-1)*iw,y=v=>T+(1-(v-lo)/(hi-lo))*ih;
@@ -273,7 +276,7 @@ function chart30(){
   const line=pts.map(p=>`${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
   const dots=pts.map(p=>`<circle cx="${x(p.i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.5" style="fill:var(--gr)"><title>${br(p.d)}: ${p.v.toFixed(1)}%</title></circle>`).join("");
   const avg=vs.reduce((a,b)=>a+b,0)/vs.length;
-  return `<h2>Postura em ${mname()}</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;display:block" role="img" aria-label="Gráfico da porcentagem de postura em ${mname()}">${grid}${xl}<polyline points="${line}" fill="none" stroke-width="2.5" style="stroke:var(--gr)"/>${dots}</svg><p class="em" style="padding:6px 0">Média: ${avg.toFixed(1)}% em ${pts.length} dias com registro.</p>`;
+  return `<h2>Postura em ${mname()}</h2><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;display:block" role="img" aria-label="Gráfico da porcentagem de postura em ${mname()}">${grid}${xl}<line x1="${L}" x2="${W-R}" y1="${y(ex)}" y2="${y(ex)}" stroke-width="2" stroke-dasharray="6 4" style="stroke:var(--rd)"><title>Postura esperada: ${ex}%</title></line><polyline points="${line}" fill="none" stroke-width="2.5" style="stroke:var(--gr)"/>${dots}</svg><div class="legend"><span><i style="background:var(--gr)"></i>Postura real</span><span><i style="background:var(--rd)"></i>Postura esperada (${ex.toLocaleString("pt-BR")}%)</span></div><p class="em" style="padding:6px 0">Média real: ${avg.toFixed(1)}% em ${pts.length} dias com registro.</p>`;
 }
 let wLote="",wN=12;
 const f1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -534,7 +537,7 @@ function painel(){
   dropAlerts(fim).forEach(a=>al.push(a));
   const ch=`<div class="cg"><div>${chart30()}</div><div>${chartBars()}</div></div>`;
   if(!S.lotes.length)return `<p class="em">Comece cadastrando seu primeiro lote na aba Lotes. Depois lance a produção todo dia e o painel se monta sozinho.</p>`;
-  return `<div class="hero"><b>${last?pct(last).toFixed(1):"—"}%</b><span>postura ${last?"em "+br(last):"(sem produção lançada)"}<br>${n0(av)} aves vivas</span></div>
+  return `<div class="hero"><b>${last?pct(last).toFixed(1):"—"}%</b><span>postura real ${last?"em "+br(last):"(sem produção lançada)"}<br>${n0(av)} aves vivas</span>${last?`<span class="he">postura esperada<br><strong>${pesp(last).toLocaleString("pt-BR")}%</strong> <em>${(d=>(d>0?"+":d<0?"−":"")+Math.abs(d).toFixed(1).replace(".",",")+" p.p. vs esperada")(pct(last)-pesp(last))}</em></span>`:""}</div>
   ${metaBanner()}<div class="grid">
   <div class="k"><small>Produção do mês</small><strong>${f1(cxm)} caixas</strong></div>
   <div class="k"><small>Média por dia (mês)</small><strong>${dm?f2(cxm/dm):"—"} caixas</strong></div>
