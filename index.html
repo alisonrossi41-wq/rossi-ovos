@@ -83,6 +83,7 @@ header{flex-wrap:wrap}
 .cd .mt.hi{font-weight:700;text-decoration:underline}
 .meta{background:var(--ac);color:var(--on);padding:12px 16px;border-radius:14px;margin:12px 0;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
 .meta small{flex:1 0 100%;font-size:13px}.meta strong{font-size:24px;font-weight:700}.meta span{font-size:13.5px}
+.msel{flex:1 0 100%;flex-direction:row;align-items:center;gap:8px;font-size:12.5px;color:inherit;margin-top:6px}.msel select{width:auto;padding:5px 8px;font-size:13px}
 .meta.ok{background:var(--sf);color:var(--ink);border:1px solid var(--gr)}
 .cd .mp{font-size:10.5px;font-weight:700;background:var(--ac);color:var(--on);border-radius:5px;padding:0 4px;margin-top:2px;align-self:flex-start}
 .cd .ev{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -403,18 +404,26 @@ function dropAlerts(t){
     .map(x=>`Queda de ${nr(-x.dif)} cartelas em ${br(x.d)} (de ${cxf(S_c(x.d,x.prev))} para ${cxf(x.c)}): acima do normal, que é até ${nr(c.q)} cartelas.`);
 }
 function S_c(d,p){const x=cartDays(null).find(y=>y.d===p);return x?x.c:0}
-// Meta de compensação: quanto catar no dia seguinte para repor o que faltou.
-// Ex.: 20 caixas num dia e 17 no outro => faltaram 3; a meta do dia seguinte é 20 + 3 = 23.
-// O "nível normal" (base) é a produção do dia antes da queda. A dívida soma as quedas até ser reposta.
+// Meta de compensação: quanto catar no dia seguinte para a média voltar ao normal.
+// Modos: "7" = média dos últimos 7 dias, "mes" = média do mês, "ant" = só repõe a queda do dia anterior.
+const MM={"7":"Média de 7 dias","mes":"Média do mês","ant":"Dia anterior"};
+function metaModo(){const m=(S.cfg||{}).mm;return MM[m]?m:"7"}
 function metaInfo(){
-  const ds=cartDays(null),r={},e=1e-9;let base=0,D=0;
+  const ds=cartDays(null),r={},e=1e-9,modo=metaModo(),avg=a=>a.reduce((t,x)=>t+x.c,0)/a.length;
   ds.forEach((x,i)=>{
-    const ap=i&&D>e?base+D:null;
-    if(!i)base=x.c;
-    else if(D>e){D+=base-x.c;if(D<=e)D=0}
-    else if(x.c<base-e)D=base-x.c;
-    else base=x.c;
-    r[x.d]={ap,D,base,next:D>e?base+D:null,c:x.c};
+    const ap=i&&r[ds[i-1].d].next!=null?r[ds[i-1].d].next:null;
+    let ref=null,tg=null;
+    if(i>0){
+      if(modo==="ant"){ref=ds[i-1].c;tg=ref+(ref-x.c)}
+      else{
+        let ant,win;
+        if(modo==="mes"){const ym=x.d.slice(0,7),mm=ds.slice(0,i+1).filter(y=>y.d.startsWith(ym));win=mm;ant=mm.slice(0,-1);if(!ant.length){ant=ds.slice(Math.max(0,i-7),i);win=ds.slice(Math.max(0,i-5),i+1)}}
+        else{ant=ds.slice(Math.max(0,i-7),i);win=ds.slice(Math.max(0,i-5),i+1)}
+        ref=avg(ant);tg=(win.length+1)*ref-win.reduce((t,y)=>t+y.c,0);
+      }
+      if(tg<ref)tg=ref;
+    }
+    r[x.d]={ap,ref,next:ref!=null&&tg>ref+e?tg:null,tg,c:x.c};
   });
   const last=ds.length?ds[ds.length-1].d:null;
   return {by:r,last,L:last?r[last]:null};
@@ -422,17 +431,20 @@ function metaInfo(){
 const cxc=c=>{const t=Math.ceil(c-1e-9);return Math.floor(t/12)+"+"+t%12};
 const cxl=c=>{const t=Math.ceil(c-1e-9),a=Math.floor(t/12),b=t%12;return a+" caixa"+(a===1?"":"s")+(b?" e "+b+" cartela"+(b>1?"s":""):"")};
 function metaLab(M){const nx=addDays(M.last,1),h=today();return {nx,t:nx===h?"hoje":nx===addDays(h,1)?"amanhã":"o dia "+br(nx).slice(0,5)}}
+function metaSel(){const m=metaModo();return `<label class="msel">Compensar até chegar na<select id="cmm">${Object.keys(MM).map(k=>`<option value="${k}"${k===m?" selected":""}>${MM[k]}</option>`).join("")}</select></label>`}
 function metaBanner(){
-  const M=metaInfo();if(!M.L)return "";const lb=metaLab(M),L=M.L;
-  if(L.next!=null)return `<div class="meta"><small>Meta para ${lb.t} (${br(lb.nx).slice(0,5)})</small><strong>${cxl(L.next)}</strong><span>Para compensar a queda: o normal é ${cxl(L.base)} e faltam ${cxl(L.D)} a repor.</span></div>`;
-  return `<div class="meta ok"><small>Meta para ${lb.t} (${br(lb.nx).slice(0,5)})</small><strong>${cxl(L.base)}</strong><span>Não há queda para compensar. Mantenha pelo menos o ritmo normal.</span></div>`;
+  const M=metaInfo();if(!M.L)return "";const lb=metaLab(M),L=M.L,m=metaModo();
+  if(L.ref==null)return "";
+  const refTxt=m==="ant"?"o dia anterior fez":m==="mes"?"a média do mês é":"a média de 7 dias é";
+  if(L.next!=null)return `<div class="meta"><small>Meta para ${lb.t} (${br(lb.nx).slice(0,5)})</small><strong>${cxl(L.next)}</strong><span>Para compensar a queda de ${br(M.last).slice(0,5)} (${cxl(L.c)}): ${refTxt} ${cxl(L.ref)}.</span>${metaSel()}</div>`;
+  return `<div class="meta ok"><small>Meta para ${lb.t} (${br(lb.nx).slice(0,5)})</small><strong>${cxl(L.ref)}</strong><span>Sem queda para compensar: basta manter ${m==="ant"?"o nível do dia anterior":m==="mes"?"a média do mês":"a média de 7 dias"}.</span>${metaSel()}</div>`;
 }
 function metaKpi(){
-  const M=metaInfo();if(!M.L)return "";const lb=metaLab(M),L=M.L;
-  return L.next!=null?`<div class="k"><small>Meta para ${lb.t}</small><strong class="neg">${cxl(L.next)}</strong><small>normal ${cxc(L.base)} + repor ${cxc(L.D)} da queda</small></div>`
-  :`<div class="k"><small>Meta para ${lb.t}</small><strong class="pos">${cxl(L.base)}</strong><small>sem queda a compensar</small></div>`;
+  const M=metaInfo();if(!M.L||M.L.ref==null)return "";const lb=metaLab(M),L=M.L;
+  return L.next!=null?`<div class="k"><small>Meta para ${lb.t}</small><strong class="neg">${cxl(L.next)}</strong><small>${MM[metaModo()].toLowerCase()}: ${cxc(L.ref)}</small></div>`
+  :`<div class="k"><small>Meta para ${lb.t}</small><strong class="pos">${cxl(L.ref)}</strong><small>sem queda a compensar</small></div>`;
 }
-// mortalidade por lote: dia e semana
+
 function mortDay(d){
   const c=cfg();let m=0,flag=false;
   S.lotes.forEach(l=>{const ps=S.prod.filter(p=>p.lote===l.id);if(l.entrada>d)return;
@@ -496,7 +508,7 @@ function calendario(){
   const lst=ab.length?`<h2>Dias com queda acima do normal</h2><div class="tw"><table><tr><th>Dia</th><th>Dia anterior</th><th>Produção</th><th>Queda</th><th>Meta do dia seguinte</th></tr>${ab.map(x=>`<tr><td>${br(x.d)}</td><td>${br(x.prev).slice(0,5)}: ${cxf(S_c(x.d,x.prev))}</td><td>${cxf(x.c)}</td><td class="neg">▼ ${nr(-x.dif)} cartelas</td><td>${MI.by[x.d].next!=null?cxc(MI.by[x.d].next):"—"}</td></tr>`).join("")}</table></div>`:"";
   return `${metaBanner()}<div class="cal blk">${cells}</div>
   <div class="legend"><span><i style="background:rgba(47,107,79,.5)"></i>Aumento</span><span><i style="background:var(--ln)"></i>Queda normal (até ${nr(c.q)} cartelas)</span><span><i style="background:var(--rd)"></i>Queda acima do normal (!)</span><span><i style="background:var(--ac)"></i>Meta de caixas para compensar a queda (✓ atingida, ✗ não)</span><span>Mortes em vermelho; sublinhado = acima do limite</span></div>
-  <p class="note">Cada dia mostra caixas+cartelas e a diferença para o dia anterior registrado. A meta é o normal (dia antes da queda) mais o que faltou: 20 caixas e depois 17 pedem 23 caixas no dia seguinte. Os limites podem ser ajustados no Painel.</p>${kp}${lst}`;
+  <p class="note">Cada dia mostra caixas+cartelas e a diferença para o dia anterior registrado. A meta é quanto produzir no dia seguinte para a média (7 dias, mês ou dia anterior, à sua escolha) voltar ao normal. Os limites podem ser ajustados no Painel.</p>${kp}${lst}`;
 }
 
 function phText(){
@@ -599,7 +611,7 @@ function submitF(){
   if(edit){S[tab]=S[tab].map(x=>x.id===edit?{...x,...o}:x);edit=null}else S[tab].push({id:uid(),...o});
   save();render();
 }
-document.addEventListener("change",ev=>{const id=ev.target.id;if(id==="ls"){selLote=ev.target.value||null;render()}else if(id==="wl"){wLote=ev.target.value;render()}else if(id==="wn"){wN=Number(ev.target.value);render()}else if(id==="cq"||id==="cmd"||id==="cms"||id==="cpo"||id==="cpm"||id==="cpj"){const k=id.slice(1),v=ev.target.value.trim().replace(",",".");S.cfg=S.cfg||{};if(v===""||isNaN(Number(v)))delete S.cfg[k];else S.cfg[k]=Math.max(0,Number(v));save();render()}});
+document.addEventListener("change",ev=>{const id=ev.target.id;if(id==="ls"){selLote=ev.target.value||null;render()}else if(id==="wl"){wLote=ev.target.value;render()}else if(id==="wn"){wN=Number(ev.target.value);render()}else if(id==="cmm"){S.cfg=S.cfg||{};S.cfg.mm=ev.target.value;save();render()}else if(id==="cq"||id==="cmd"||id==="cms"||id==="cpo"||id==="cpm"||id==="cpj"){const k=id.slice(1),v=ev.target.value.trim().replace(",",".");S.cfg=S.cfg||{};if(v===""||isNaN(Number(v)))delete S.cfg[k];else S.cfg[k]=Math.max(0,Number(v));save();render()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.closest&&ev.target.closest("#f")&&ev.target.tagName!=="BUTTON")submitF()});
 
 try{const l=JSON.parse(localStorage.getItem("granja:v1")||"null");if(l)S={...blank(),...l}}catch(e){}
